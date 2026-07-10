@@ -1,0 +1,159 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Generates synthetic CSVs for all three file types under tmp/sample_data/, including
+# files designed to fail each validation path. Deterministic — same seed, same files;
+# pass a different seed as the first argument: bin/generate_data 1234
+
+require "bundler/setup"
+require "csv"
+require "date"
+require "faker"
+require "fileutils"
+require "securerandom"
+
+SEED = (ARGV[0] || 42).to_i
+Faker::Config.random = Random.new(SEED)
+RNG = Random.new(SEED)
+
+OUT_DIR = File.expand_path("../tmp/sample_data", __dir__)
+FileUtils.mkdir_p(OUT_DIR)
+
+CONDITION_HEADERS = ["Member ID", "Diagnosis", "Code", "Active"].freeze
+MEDICATION_HEADERS = ["Member ID", "Medication", "Code", "Dosage", "Route", "Frequency"].freeze
+MEMBER_HEADERS = ["Member ID", "First Name", "Last Name", "Date of Birth", "Gender", "Language",
+                  "Phone", "Address 1", "Address 2", "City", "State", "Zip", "Email"].freeze
+
+ACTIVES = ["", "0", "1", "false", "no", "true", "yes"].freeze
+CAST = [%w[Cassie McKay], %w[Dana Evans], %w[Dennis Whitaker], %w[Frank Langdon],
+        %w[Heather Collins], %w[Jack Abbot], %w[John Shen], %w[Mateo Diaz],
+        %w[Melissa King], %w[Michael Robinavitch], %w[Samira Mohan], %w[Trinity Santos],
+        %w[Victoria Javadi], %w[Yolanda Garcia]].freeze
+FIRST_NAMES = CAST.map(&:first).freeze
+GENDERS = %w[F M U].freeze
+ICD10_POOL = [["Anxiety disorder", "F41.1"], ["Asthma", "J45.909"], ["Atrial fibrillation", "I48.91"],
+              ["GERD", "K21.9"], ["Hyperlipidemia", "E78.5"], ["Hypertension", "I10"],
+              ["Low back pain", "M54.5"], ["Type 2 diabetes", "E11.9"]].freeze
+LANGUAGES = ["", "English", "Other", "Spanish"].freeze
+LAST_NAMES = CAST.map(&:last).freeze
+MEDS_POOL = [["Albuterol", "0173-0682-20", "90 mcg", "inhaled", "PRN"],
+             ["Atorvastatin", "0071-0155-23", "20 mg", "oral", "QHS"],
+             ["Lisinopril", "0378-0053-01", "10 mg", "oral", "QD"],
+             ["Metformin", "0093-1048-01", "500 mg", "oral", "BID"],
+             ["Omeprazole", "0378-5222-93", "20 mg", "oral", "QD"],
+             ["Sertraline", "0049-4900-66", "50 mg", "oral", "QD"]].freeze
+STATES = %w[AZ CA CO FL NY OR TX WA].freeze
+
+# the 14 canonical characters first, then every other first×last mix — all unique
+# name pairs, so no accidental identity-tuple dedup collisions in members.csv
+NAMES = (CAST + (FIRST_NAMES.product(LAST_NAMES) - CAST).shuffle(random: RNG)).freeze
+
+def dob = Date.new(RNG.rand(1940..2005), RNG.rand(1..12), RNG.rand(1..28)).iso8601
+
+def member_id = SecureRandom.alphanumeric(8).upcase
+
+def phone = format("%03d-555-%04d", RNG.rand(200..989), RNG.rand(0..9999))
+
+def member_row(first:, last:, id: member_id)
+  [id, first, last, dob, GENDERS.sample(random: RNG), LANGUAGES.sample(random: RNG), phone,
+   Faker::Address.street_address, [Faker::Address.secondary_address, "", ""].sample(random: RNG),
+   Faker::Address.city, STATES.sample(random: RNG), format("%05d", RNG.rand(10_000..99_999)),
+   ["#{first.downcase}.#{last.downcase}@thepitt.example.com", ""].sample(random: RNG)]
+end
+
+def sampled_member_row = member_row(first: (name = NAMES.sample(random: RNG)).first, last: name.last)
+
+def write_csv(headers:, name:, rows:)
+  CSV.open(File.join(OUT_DIR, name), "w") do |csv|
+    csv << headers
+    rows.each { |row| csv << row }
+  end
+  puts "  #{name} (#{rows.size} rows)"
+end
+
+puts "Generating into #{OUT_DIR} (seed #{SEED}):"
+
+members = NAMES.map { |first, last| member_row(first: first, last: last) }
+member_ids = members.map(&:first)
+write_csv(headers: MEMBER_HEADERS, name: "members.csv", rows: members)
+
+# 10 rows reuse existing IDs with new contact details (dedup key 1: Member ID),
+# 10 rows reuse name/DOB/gender with NEW IDs (dedup key 2: identity tuple)
+updates = members.sample(10, random: RNG).map do |row|
+  changed = member_row(first: row[1], id: row[0], last: row[2])
+  changed[3..4] = row[3..4] # same DOB + gender → also an identity match; ID wins
+  changed
+end
+updates += members.sample(10, random: RNG).map do |row|
+  changed = row.dup
+  changed[0] = member_id
+  changed[7] = Faker::Address.street_address
+  changed
+end
+write_csv(headers: MEMBER_HEADERS, name: "members_updates.csv", rows: updates)
+
+# conditions & medications reference real member IDs plus a few unknowns
+# (load order shouldn't matter — the app surfaces unknown IDs as a note)
+ref_ids = member_ids.sample(120, random: RNG) + Array.new(10) { member_id }
+conditions = ref_ids.flat_map do |id|
+  ICD10_POOL.sample(RNG.rand(1..3), random: RNG).map do |diagnosis, code|
+    [id, diagnosis, code, ACTIVES.sample(random: RNG)]
+  end
+end
+write_csv(headers: CONDITION_HEADERS, name: "conditions.csv", rows: conditions)
+
+medications = ref_ids.flat_map do |id|
+  MEDS_POOL.sample(RNG.rand(1..3), random: RNG).map do |name, code, dosage, route, frequency|
+    [id, name, code, dosage, route, frequency]
+  end
+end
+write_csv(headers: MEDICATION_HEADERS, name: "medications.csv", rows: medications)
+
+# --- designed to fail, one file per type, one row per error path ---
+
+bad_members = Array.new(6) { sampled_member_row }
+bad_members[1][6] = ""             # missing required Phone
+bad_members[2][0] = "ABC123"       # Member ID too short
+bad_members[3][10] = "Texas"       # State not a 2-letter abbreviation
+bad_members[4][12] = "not-an-email"
+bad_members[5][3] = "13/45/1990"   # unparseable date
+write_csv(headers: MEMBER_HEADERS, name: "members_bad_rows.csv", rows: bad_members)
+
+bad_conditions = Array.new(5) { |i| [member_ids[i], *ICD10_POOL[i], "true"] }
+bad_conditions[1][1] = ""          # missing required Diagnosis
+bad_conditions[2][2] = "11.9"      # ICD-10 missing its letter prefix
+bad_conditions[3][3] = "maybe"     # unparseable Active boolean
+bad_conditions[4][0] = ""          # missing required Member ID
+write_csv(headers: CONDITION_HEADERS, name: "conditions_bad_rows.csv", rows: bad_conditions)
+
+bad_medications = Array.new(5) { |i| [member_ids[i], *MEDS_POOL[i]] }
+bad_medications[1][1] = ""           # missing required Medication
+bad_medications[2][2] = "0093104801" # NDC missing hyphens
+bad_medications[3][2] = ""           # missing required Code
+bad_medications[4].pop               # wrong column count
+write_csv(headers: MEDICATION_HEADERS, name: "medications_bad_rows.csv", rows: bad_medications)
+
+bad_headers = MEMBER_HEADERS.map { |header| header == "First Name" ? "First name" : header } - ["Zip"]
+write_csv(headers: bad_headers, name: "members_bad_headers.csv",
+          rows: [sampled_member_row.tap { |row| row.delete_at(11) }])
+
+File.write(File.join(OUT_DIR, "members_malformed.csv"), <<~CSV)
+  #{MEMBER_HEADERS.join(",")}
+  #{CSV.generate_line(sampled_member_row).chomp}
+  "unclosed quote,#{CSV.generate_line(sampled_member_row).chomp}
+CSV
+puts "  members_malformed.csv (broken on purpose)"
+
+puts <<~DEMO
+
+  Demo script:
+    1. Upload members.csv (Members)           → all valid → Load file
+    2. Upload conditions.csv (Conditions)     → note the unknown-member IDs → Load file
+    3. Upload medications.csv (Medications)   → Load file
+    4. Upload members_updates.csv (Members)   → 20 rows: 10 dedup by ID, 10 by name/DOB/gender → Load file
+    5. Upload members_bad_rows.csv            → 5 row errors listed, Load blocked
+    6. Upload conditions_bad_rows.csv         → 4 row errors (missing fields, bad ICD-10, bad boolean)
+    7. Upload medications_bad_rows.csv        → 4 row errors (missing fields, bad NDC, short row)
+    8. Upload members_bad_headers.csv         → header errors, failed
+    9. Upload members_malformed.csv           → malformed CSV, failed
+DEMO
