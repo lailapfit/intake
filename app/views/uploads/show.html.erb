@@ -1,0 +1,6 @@
+<%# persisted per-upload report (row-level error log) — the live flow reviews inline on the Files page %>
+<nav class="mb-4 text-sm">
+  <%= link_to "← Files", root_path, class: "text-blue-700 hover:underline" %>
+</nav>
+
+<%= render "validation_panel", upload: @upload %>

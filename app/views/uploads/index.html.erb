@@ -1,0 +1,13 @@
+<section class="mb-10">
+  <%= render "upload_form" %>
+</section>
+
+<% if @reviewing %>
+  <section class="mb-10">
+    <%= render "validation_panel", upload: @reviewing %>
+  </section>
+<% end %>
+
+<section>
+  <%= render "files_table", pagy: @pagy, uploads: @uploads %>
+</section>

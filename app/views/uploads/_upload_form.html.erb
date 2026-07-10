@@ -1,0 +1,30 @@
+<h1 class="mb-1 text-2xl font-bold">Upload a file</h1>
+<p class="mb-4 text-slate-600">Choose a file type, then upload. Nothing is written until validation passes.</p>
+
+<%= form_with data: { controller: "dropzone" }, url: uploads_path do |f| %>
+  <div class="mb-4 grid grid-cols-3 gap-3">
+    <% Upload::FILE_TYPES.each do |type| %>
+      <label class="cursor-pointer">
+        <%= f.radio_button :file_type, type, checked: type == "members", class: "peer sr-only" %>
+        <span class="block rounded-lg border border-slate-300 bg-white py-3 text-center font-semibold text-slate-700
+                     peer-checked:border-blue-700 peer-checked:bg-blue-700 peer-checked:text-white
+                     peer-focus-visible:ring-2 peer-focus-visible:ring-blue-400">
+          <%= type.capitalize %>
+        </span>
+      </label>
+    <% end %>
+  </div>
+
+  <div class="mb-4 rounded-xl border-2 border-dashed border-slate-300 bg-white px-6 py-10 text-center"
+       data-action="dragover->dropzone#dragover drop->dropzone#drop">
+    <label class="font-semibold text-blue-700">
+      Drop CSV here or <span class="cursor-pointer underline">browse</span>
+      <%= f.file_field :file, accept: ".csv,text/csv", class: "sr-only",
+                              data: { action: "change->dropzone#showName", dropzone_target: "input" } %>
+    </label>
+    <p class="mt-2 font-mono text-sm text-slate-500" data-dropzone-target="filename"></p>
+  </div>
+
+  <%= f.submit "Upload & validate",
+               class: "cursor-pointer rounded-lg bg-blue-700 px-5 py-2.5 font-semibold text-white hover:bg-blue-800" %>
+<% end %>

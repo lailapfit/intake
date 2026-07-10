@@ -1,0 +1,45 @@
+<%# locals: (pagy:, uploads:) %>
+<div class="mb-3 flex items-center justify-between">
+  <h2 class="text-xl font-bold">Previously loaded files</h2>
+  <%= form_with data: { controller: "autosubmit", turbo_action: "advance", turbo_frame: "uploads_table" },
+                method: :get, url: root_path do |f| %>
+    <%= f.search_field :q, class: "rounded-lg border border-slate-300 bg-white px-3 py-2",
+                            data: { action: "input->autosubmit#submit" },
+                            placeholder: "Search files", value: params[:q] %>
+  <% end %>
+</div>
+
+<%= turbo_frame_tag "uploads_table" do %>
+  <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <table class="w-full text-left text-sm">
+      <thead class="border-b border-slate-200 font-mono text-xs uppercase tracking-wider text-slate-500">
+        <tr>
+          <%= render "shared/sortable_header", column: "file_name", label: "File Name" %>
+          <%= render "shared/sortable_header", column: "file_type", label: "Type" %>
+          <th class="px-4 py-3">Records</th>
+          <%= render "shared/sortable_header", column: "status", label: "Status" %>
+          <%= render "shared/sortable_header", column: "created_at", label: "Date Loaded" %>
+        </tr>
+      </thead>
+      <tbody>
+        <% uploads.each do |upload| %>
+          <tr class="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+            <td class="px-4 py-3 font-mono">
+              <%= link_to upload.file_name, upload_path(upload),
+                          class: "text-blue-700 hover:underline", data: { turbo_frame: "_top" } %>
+            </td>
+            <td class="px-4 py-3"><%= upload.file_type.capitalize %></td>
+            <td class="px-4 py-3"><%= upload.records_count %></td>
+            <td class="px-4 py-3">
+              <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold <%= upload_status_classes(upload.status) %>">
+                <%= upload.status %>
+              </span>
+            </td>
+            <td class="w-px whitespace-nowrap px-4 py-3"><%= short_timestamp(upload.created_at) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <%= render "shared/pagination", pagy: pagy %>
+  </div>
+<% end %>
