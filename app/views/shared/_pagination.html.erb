@@ -1,0 +1,22 @@
+<%# locals: (pagy:) %>
+<div class="flex items-center justify-between border-t border-slate-200 px-4 py-3 font-mono text-sm text-slate-500">
+  <span>
+    <% if pagy.count.zero? %>
+      No records
+    <% else %>
+      <%= pagy.from %>–<%= pagy.to %> of <%= pagy.count %>
+    <% end %>
+  </span>
+  <div class="flex gap-2">
+    <% if pagy.prev %>
+      <%= link_to "Prev", url_for(request.params.merge(page: pagy.prev)),
+                  class: "rounded-lg border border-slate-300 px-3 py-1.5 font-sans font-semibold text-blue-700 hover:bg-slate-50",
+                  data: { turbo_action: "advance" } %>
+    <% end %>
+    <% if pagy.next %>
+      <%= link_to "Next", url_for(request.params.merge(page: pagy.next)),
+                  class: "rounded-lg border border-slate-300 px-3 py-1.5 font-sans font-semibold text-blue-700 hover:bg-slate-50",
+                  data: { turbo_action: "advance" } %>
+    <% end %>
+  </div>
+</div>
