@@ -1,0 +1,40 @@
+<%# locals: (member:) — fields in UX order (matches the CSV spec), not alpha %>
+<%= form_with class: "rounded-xl border border-slate-200 bg-white p-6", model: member do |f| %>
+  <% if member.errors.any? %>
+    <div class="mb-4 rounded-lg bg-red-50 px-4 py-3 text-red-700">
+      <ul class="list-inside list-disc">
+        <% member.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <% input = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" %>
+  <% label = "block font-mono text-xs uppercase tracking-wider text-slate-500" %>
+  <div class="grid gap-4 md:grid-cols-2">
+    <%# read-only: conditions/medications are keyed to this ID %>
+    <label class="<%= label %>">Member ID
+      <%= f.text_field :member_id, class: "#{input} bg-slate-100 text-slate-500", disabled: true %>
+    </label>
+    <label class="<%= label %>">Date of Birth <%= f.date_field :dob, class: input %></label>
+    <label class="<%= label %>">First Name <%= f.text_field :first_name, class: input %></label>
+    <label class="<%= label %>">Last Name <%= f.text_field :last_name, class: input %></label>
+    <label class="<%= label %>">Gender
+      <%= f.select :gender, options_for_select(Member::GENDERS, member.gender), {}, class: input %>
+    </label>
+    <label class="<%= label %>">Language
+      <%= f.select :language, options_for_select(Member::LANGUAGES, member.language), { include_blank: "—" }, class: input %>
+    </label>
+    <label class="<%= label %>">Phone <%= f.text_field :phone, class: input %></label>
+    <label class="<%= label %>">Email <%= f.email_field :email, class: input %></label>
+    <label class="<%= label %>">Address 1 <%= f.text_field :address1, class: input %></label>
+    <label class="<%= label %>">Address 2 <%= f.text_field :address2, class: input %></label>
+    <label class="<%= label %>">City <%= f.text_field :city, class: input %></label>
+    <label class="<%= label %>">State <%= f.text_field :state, class: input, maxlength: 2 %></label>
+    <label class="<%= label %>">Zip <%= f.text_field :zip, class: input, maxlength: 5 %></label>
+  </div>
+
+  <%= f.submit "Save changes",
+               class: "mt-6 cursor-pointer rounded-lg bg-blue-700 px-5 py-2.5 font-semibold text-white hover:bg-blue-800" %>
+<% end %>

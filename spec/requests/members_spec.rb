@@ -76,4 +76,43 @@ RSpec.describe "Members", type: :request do
     end
   end
 
+  describe "PATCH /members/:id" do
+    let(:member) { create(:member) }
+
+    context "with valid changes" do
+      before { patch member_path(member), params: { member: { first_name: "Janet" } } }
+
+      it "updates and redirects to the detail view" do
+        expect(response).to redirect_to(member_path(member))
+        expect(member.reload.first_name).to eq "Janet"
+      end
+    end
+
+    context "with a lowercase state" do
+      before { patch member_path(member), params: { member: { state: "ny" } } }
+
+      it "upcases it, matching CSV ingest normalization" do
+        expect(response).to redirect_to(member_path(member))
+        expect(member.reload.state).to eq "NY"
+      end
+    end
+
+    context "when attempting to change the Member ID" do
+      before { patch member_path(member), params: { member: { first_name: "Janet", member_id: "ZZZZ9999" } } }
+
+      it "ignores it — conditions/medications are keyed to the business ID" do
+        expect(member.reload.first_name).to eq "Janet"
+        expect(member.member_id).not_to eq "ZZZZ9999"
+      end
+    end
+
+    context "with invalid changes" do
+      before { patch member_path(member), params: { member: { phone: "nope" } } }
+
+      it "re-renders with errors and keeps the record unchanged" do
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(member.reload.phone).to eq "512-555-0100"
+      end
+    end
+  end
 end

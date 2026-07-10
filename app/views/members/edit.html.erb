@@ -1,0 +1,6 @@
+<nav class="mb-4 text-sm">
+  <%= link_to "← Back", member_path(@member), class: "text-blue-700 hover:underline" %>
+</nav>
+
+<h1 class="mb-4 text-2xl font-bold">Edit member</h1>
+<%= render "form", member: @member %>
