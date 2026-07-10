@@ -1,0 +1,76 @@
+<div class="mb-4 flex items-baseline gap-2">
+  <h1 class="text-2xl font-bold">Members</h1>
+  <span class="text-slate-500">· <%= @pagy.count %></span>
+</div>
+
+<%= form_with data: { controller: "autosubmit", turbo_action: "advance", turbo_frame: "members_table" },
+              method: :get, url: members_path do |f| %>
+  <%= f.search_field :q, class: "mb-3 w-full rounded-xl border border-slate-300 bg-white px-4 py-3",
+                          data: { action: "input->autosubmit#submit" },
+                          placeholder: "Search by Member ID or name", value: params[:q] %>
+
+  <div class="mb-6 flex flex-wrap items-end gap-4">
+    <%# mock's filter row order; mock says "Sex" — shipping "Gender" per the assignment spec %>
+    <label class="font-mono text-xs uppercase tracking-wider text-slate-500">Gender<br>
+      <%= f.select :gender, options_for_select(Member::GENDERS, params[:gender]), { include_blank: "All" },
+                   class: "mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 font-sans text-sm text-slate-900",
+                   data: { action: "change->autosubmit#submit" } %>
+    </label>
+    <label class="font-mono text-xs uppercase tracking-wider text-slate-500">Date of Birth<br>
+      <%= f.date_field :dob, class: "mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 font-sans text-sm text-slate-900",
+                             data: { action: "change->autosubmit#submit" }, value: params[:dob] %>
+    </label>
+    <label class="font-mono text-xs uppercase tracking-wider text-slate-500">State<br>
+      <%= f.select :state, options_for_select(@states, params[:state]), { include_blank: "All states" },
+                   class: "mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 font-sans text-sm text-slate-900",
+                   data: { action: "change->autosubmit#submit" } %>
+    </label>
+    <label class="font-mono text-xs uppercase tracking-wider text-slate-500">Loaded since<br>
+      <%# datetime-local, not date: Loaded is a timestamp, and same-day uploads need time granularity %>
+      <%= f.datetime_local_field :loaded, class: "mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 font-sans text-sm text-slate-900",
+                                          data: { action: "change->autosubmit#submit" }, value: params[:loaded] %>
+    </label>
+    <%# plain link (no frame target) — full navigation also resets the form fields above %>
+    <%= link_to "Clear filters", members_path, class: "ml-auto font-semibold text-blue-700 hover:underline" %>
+  </div>
+<% end %>
+
+<%= turbo_frame_tag "members_table" do %>
+  <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <table class="w-full text-left text-sm">
+      <thead class="border-b border-slate-200 font-mono text-xs uppercase tracking-wider text-slate-500">
+        <tr>
+          <%= render "shared/sortable_header", column: "member_id", label: "Member ID" %>
+          <%= render "shared/sortable_header", column: "first_name", label: "First" %>
+          <%= render "shared/sortable_header", column: "last_name", label: "Last" %>
+          <%= render "shared/sortable_header", column: "dob", label: "DOB" %>
+          <%= render "shared/sortable_header", column: "gender", label: "Gender" %>
+          <th class="whitespace-nowrap px-4 py-3">Phone</th>
+          <th class="px-4 py-3">Address</th>
+          <%= render "shared/sortable_header", column: "updated_at", label: "Loaded" %>
+        </tr>
+      </thead>
+      <tbody>
+        <% @members.each do |member| %>
+          <%# whole row navigates (rowlink); the Member ID link covers keyboard + cmd-click %>
+          <tr class="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-slate-50"
+              data-action="click->rowlink#visit" data-controller="rowlink"
+              data-rowlink-url-value="<%= member_path(member) %>">
+            <td class="w-px whitespace-nowrap px-4 py-3 font-mono">
+              <%= link_to member.member_id, member_path(member),
+                          class: "hover:underline", data: { turbo_frame: "_top" } %>
+            </td>
+            <td class="px-4 py-3"><%= member.first_name %></td>
+            <td class="px-4 py-3"><%= member.last_name %></td>
+            <td class="whitespace-nowrap px-4 py-3"><%= member.dob.strftime("%m/%d/%Y") %></td>
+            <td class="px-4 py-3"><%= member.gender %></td>
+            <td class="w-px whitespace-nowrap px-4 py-3 font-mono"><%= member.phone %></td>
+            <td class="px-4 py-3"><%= formatted_address(member) %></td>
+            <td class="w-px whitespace-nowrap px-4 py-3"><%= short_timestamp(member.updated_at) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <%= render "shared/pagination", pagy: @pagy %>
+  </div>
+<% end %>
